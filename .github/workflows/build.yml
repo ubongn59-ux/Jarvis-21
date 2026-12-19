@@ -1,4 +1,4 @@
-name: Build Jarvis APK
+name: Build Jarvis 2.0 APK
 
 on:
   push:
@@ -20,28 +20,25 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Set up Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          cache: true
-
-      - name: Upgrade Gradle and Android plugin
-        working-directory: project/Jarvis-1.0.2/android
+      - name: Create debug keystore
         run: |
-          sed -i 's/gradle-9.1.0-all.zip/gradle-9.3.1-all.zip/' gradle/wrapper/gradle-wrapper.properties
-          sed -i 's/id("com.android.application") version "9.0.1"/id("com.android.application") version "9.1.1"/' settings.gradle.kts
-          grep -n "com.android.application" settings.gradle.kts
+          keytool -genkeypair -v \
+            -keystore project/debug.keystore \
+            -storepass android -keypass android \
+            -alias androiddebugkey \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
 
-      - name: Get dependencies
-        working-directory: project/Jarvis-1.0.2
-        run: flutter pub get
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 9.3.1
 
-      - name: Build APK
-        working-directory: project/Jarvis-1.0.2
+      - name: Build debug APK
+        working-directory: project
         run: |
           for i in 1 2 3; do
-            flutter build apk --release && exit 0
+            gradle assembleDebug --no-daemon && exit 0
             echo "Attempt $i failed, waiting 60s before retrying..."
             sleep 60
           done
@@ -50,5 +47,5 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: jarvis-apk
-          path: project/Jarvis-1.0.2/build/app/outputs/flutter-apk/app-release.apk
+          name: jarvis-2-apk
+          path: project/app/build/outputs/apk/debug/*.apk
